@@ -4125,6 +4125,12 @@
             renderChecklist();
         }
         function setChkVal(id, v) {
+            const mySlot = getMySlot();
+            if (state.chkTab !== 'match' && state.chkTab !== mySlot) {
+                const otherName = state.chkTab === 'p1' ? state.p1 : state.p2;
+                showToast(`Puoi modificare solo le tue caselle, non quelle di ${otherName}.`, 'fa-lock');
+                return;
+            }
             const map = state.chkTab === 'p1' ? state.chkP1 : state.chkP2;
             if (map[id] === v) delete map[id]; else map[id] = v;
             saveState(); updateUI(); renderChecklist();
@@ -4169,8 +4175,40 @@
                 if (filter === 'yes') {
                     if (state.chkTab === 'match') return state.chkP1[it.id] === 'yes' || state.chkP2[it.id] === 'yes';
                     const map = state.chkTab === 'p1' ? state.chkP1 : state.chkP2;
-                    return map[it.id] === 'yes';
-                }
+            const mySlot = getMySlot();
+            const isReadOnlyTab = state.chkTab !== mySlot;
+            const otherName = state.chkTab === 'p1' ? state.p1 : state.p2;
+            const readOnlyBanner = isReadOnlyTab
+                ? `<div class="glass rounded-2xl p-3 border border-amber-500/40 bg-amber-500/10 text-[11px] text-amber-200 flex items-center gap-2"><i class="fa-solid fa-lock text-gold shrink-0"></i><span>Stai visualizzando la checklist di <strong>${otherName}</strong> in sola lettura. Puoi modificare solo le tue caselle.</span></div>`
+                : '';
+            const groups = CHK_CATS.map(cat => {
+                const its = items.filter(i => i.cat === cat && matchesQuery(i) && matchesStatus(i));
+                if (!its.length) return '';
+                return `
+                <details class="glass rounded-2xl overflow-hidden" open>
+                    <summary class="px-3.5 py-2.5 text-xs font-bold text-gold uppercase tracking-wider cursor-pointer list-none flex justify-between">${cat}<span class="text-zinc-400 font-normal">${its.length}</span></summary>
+                    <div class="px-3 pb-3 space-y-1.5">${its.map(it => {
+                        const v = map[it.id] || '';
+                        const nt = notes[it.id] || '';
+                        const safeLbl = it.label.replace(/'/g, "\\'");
+                        return `<div class="bg-black/45 rounded-xl p-2 flex items-center justify-between gap-2 ${isReadOnlyTab ? 'opacity-80' : ''}">
+                            <div class="min-w-0 flex-1">
+                                <span class="text-[11px] text-zinc-200 leading-tight block">${it.label}</span>
+                                ${nt ? `<span class="text-[9px] text-gold/90 italic block truncate mt-0.5"><i class="fa-solid fa-note-sticky mr-1"></i>${nt}</span>` : ''}
+                            </div>
+                            <div class="flex gap-1 shrink-0 text-[9px] font-bold items-center">
+                                <button type="button" onclick="openChkNoteModal('${it.id}','${safeLbl}')" class="w-6 h-6 rounded-lg border flex items-center justify-center ${nt ? 'bg-amber-500/20 border-amber-500/50 text-gold' : 'bg-black/40 border-white/10 text-zinc-400'}" title="Aggiungi nota"><i class="fa-solid fa-note-sticky"></i></button>
+                                <button ${isReadOnlyTab ? 'disabled' : ''} onclick="setChkVal('${it.id}','yes')" class="px-2 py-1 rounded-lg border ${v === 'yes' ? 'chk-yes' : 'bg-black/40 border-white/10 text-zinc-500'} ${isReadOnlyTab ? 'cursor-not-allowed opacity-70' : ''}">Sì</button>
+                                <button ${isReadOnlyTab ? 'disabled' : ''} onclick="setChkVal('${it.id}','maybe')" class="px-2 py-1 rounded-lg border ${v === 'maybe' ? 'chk-maybe' : 'bg-black/40 border-white/10 text-zinc-500'} ${isReadOnlyTab ? 'cursor-not-allowed opacity-70' : ''}">Forse</button>
+                                <button ${isReadOnlyTab ? 'disabled' : ''} onclick="setChkVal('${it.id}','new')" class="px-2 py-1 rounded-lg border ${v === 'new' ? 'chk-new' : 'bg-black/40 border-white/10 text-zinc-500'} ${isReadOnlyTab ? 'cursor-not-allowed opacity-70' : ''}">Da provare</button>
+                                <button ${isReadOnlyTab ? 'disabled' : ''} onclick="setChkVal('${it.id}','no')" class="px-2 py-1 rounded-lg border ${v === 'no' ? 'chk-no' : 'bg-black/40 border-white/10 text-zinc-500'} ${isReadOnlyTab ? 'cursor-not-allowed opacity-70' : ''}">No</button>
+                            </div>
+                        </div>`;
+                    }).join('')}</div>
+                </details>`;
+            }).filter(Boolean).join('');
+            box.innerHTML = readOnlyBanner + (groups || '<p class="text-center text-xs text-zinc-500 py-6">Nessuna pratica trovata con i filtri attuali.</p>');
+        }
                 return true;
             };
 
